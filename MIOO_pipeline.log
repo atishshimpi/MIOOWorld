@@ -1,0 +1,38 @@
+[2026-01-07 18:11:43] [INFO] Episode EPISODE_01 — preflight start
+[2026-01-07 18:11:43] [INFO] Preflight checks passed
+[2026-01-07 18:11:43] [INFO] Executing pattern: single_object_release
+[2026-01-07 18:11:43] [INFO] Pattern single_object_release — object=ball, height=0.8
+[2026-01-07 18:11:43] [INFO] Created episode object: EP_ball_01
+[2026-01-07 18:11:43] [INFO] Pattern outcome: {'created_objects': ['EP_ball_01'], 'physics': 'gravity_only'}
+[2026-01-07 18:11:43] [INFO] Episode 'One Ball Falls'
+[2026-01-07 18:11:43] [INFO] Primary concept: gravity
+[2026-01-07 18:11:43] [INFO] Novelty: first_observation
+[2026-01-07 18:11:43] [INFO] Curriculum tags: ['gravity']
+[2026-01-07 18:11:43] [INFO] Curiosity mode: Gentle
+[2026-01-07 18:11:43] [INFO] Camera role: Witness
+[2026-01-07 18:11:43] [INFO] Executing timeline
+[2026-01-07 18:11:43] [INFO] Timeline step 1: setup
+[2026-01-07 18:11:43] [INFO] Timeline step 2: action
+[2026-01-07 18:11:43] [INFO] Timeline step 3: observe
+[2026-01-07 18:11:43] [INFO] Timeline step 4: end
+[2026-01-07 18:11:43] [INFO] Timeline execution finished
+[2026-01-07 18:11:43] [INFO] Episode EPISODE_01 completed with status: success
+[2026-01-07 18:12:55] [INFO] Episode EPISODE_01 — preflight start
+[2026-01-07 18:12:55] [INFO] Preflight checks passed
+[2026-01-07 18:12:55] [INFO] Executing pattern: single_object_release
+[2026-01-07 18:12:55] [INFO] Pattern single_object_release — object=ball, height=0.8
+[2026-01-07 18:12:55] [INFO] Created episode object: EP_ball_01
+[2026-01-07 18:12:55] [INFO] Pattern outcome: {'created_objects': ['EP_ball_01'], 'physics': 'gravity_only'}
+[2026-01-07 18:12:55] [INFO] Episode 'One Ball Falls'
+[2026-01-07 18:12:55] [INFO] Primary concept: gravity
+[2026-01-07 18:12:55] [INFO] Novelty: first_observation
+[2026-01-07 18:12:55] [INFO] Curriculum tags: ['gravity']
+[2026-01-07 18:12:55] [INFO] Curiosity mode: Gentle
+[2026-01-07 18:12:55] [INFO] Camera role: Witness
+[2026-01-07 18:12:55] [INFO] Executing timeline
+[2026-01-07 18:12:55] [INFO] Timeline step 1: setup
+[2026-01-07 18:12:55] [INFO] Timeline step 2: action
+[2026-01-07 18:12:55] [INFO] Timeline step 3: observe
+[2026-01-07 18:12:55] [INFO] Timeline step 4: end
+[2026-01-07 18:12:55] [INFO] Timeline execution finished
+[2026-01-07 18:12:55] [INFO] Episode EPISODE_01 completed with status: success
