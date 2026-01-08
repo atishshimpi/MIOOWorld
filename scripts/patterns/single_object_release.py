@@ -1,57 +1,76 @@
 # patterns/single_object_release.py
 
 import bpy
-from utils.logger import info, error
+from utils.logger import info
+
+ASSET_PATH = r"C:\MIOO_Blender\assets\props\ball.blend"
+COLLECTION_NAME = "PROP_ball"
+
+
+def _link_asset_collection():
+    if COLLECTION_NAME in bpy.data.collections:
+        return bpy.data.collections[COLLECTION_NAME]
+
+    with bpy.data.libraries.load(ASSET_PATH, link=True) as (data_from, data_to):
+        if COLLECTION_NAME not in data_from.collections:
+            raise RuntimeError("PROP_ball collection not found in asset file")
+        data_to.collections = [COLLECTION_NAME]
+
+    return bpy.data.collections[COLLECTION_NAME]
 
 
 def run(parameters: dict):
     """
-    Pattern: single_object_release (v1)
-
-    Expected parameters:
-    - object_type (str): e.g. "ball"
-    - start_height (float): meters above ground
-    - material (str): descriptive only (not enforced yet)
+    Pattern: single_object_release (asset-based v1)
     """
 
-    object_type = parameters.get("object_type")
+    object_type = parameters.get("object_type", "ball")
     start_height = parameters.get("start_height", 0.5)
 
-    if object_type is None:
-        raise RuntimeError("Pattern single_object_release requires 'object_type'")
+    info(f"Pattern single_object_release — using asset '{object_type}'")
 
-    info(f"Pattern single_object_release — object={object_type}, height={start_height}")
+    # 1️⃣ Link asset collection
+    asset_collection = _link_asset_collection()
 
-    # --- Create transient object ---
-    name = f"EP_{object_type}_01"
+    # 2️⃣ Create collection instance
+    instance = bpy.data.objects.new("EP_asset_instance", None)
+    instance.instance_type = 'COLLECTION'
+    instance.instance_collection = asset_collection
+    bpy.context.collection.objects.link(instance)
 
-    mesh = bpy.data.meshes.new(name)
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.collection.objects.link(obj)
-
-    # Simple placeholder geometry (sphere)
+    # 3️⃣ Make instance real (local copy)
     bpy.ops.object.select_all(action='DESELECT')
-    bpy.context.view_layer.objects.active = obj
-    obj.select_set(True)
+    bpy.context.view_layer.objects.active = instance
+    instance.select_set(True)
+    bpy.ops.object.duplicates_make_real()
 
-    bpy.ops.mesh.primitive_uv_sphere_add(
-        radius=0.1,
-        location=(0.0, 0.0, start_height),
-    )
+    bpy.data.objects.remove(instance, do_unlink=True)
 
-    created = bpy.context.active_object
-    created.name = name
+    # 4️⃣ Find the real BALL object
+    candidates = [
+        obj for obj in bpy.context.collection.objects
+        if obj.name == "BALL"
+    ]
 
-    # --- Physics (very basic) ---
+    if not candidates:
+        raise RuntimeError("BALL object not found after asset localization")
+
+    ball = candidates[0]
+    ball.name = "EP_ball_01"
+    ball.location.z = start_height
+
+    # 5️⃣ Add physics
+    bpy.context.view_layer.objects.active = ball
     bpy.ops.rigidbody.object_add()
-    created.rigid_body.type = 'ACTIVE'
-    created.rigid_body.mass = 1.0
-    created.rigid_body.friction = 0.5
-    created.rigid_body.restitution = 0.0
+    ball.rigid_body.type = 'ACTIVE'
+    ball.rigid_body.mass = 1.0
+    ball.rigid_body.friction = 0.5
+    ball.rigid_body.restitution = 0.0
 
-    info(f"Created episode object: {name}")
+    info(f"Created episode object: {ball.name}")
 
     return {
-        "created_objects": [name],
+        "created_objects": [ball.name],
+        "source": "linked_asset",
         "physics": "gravity_only",
     }
