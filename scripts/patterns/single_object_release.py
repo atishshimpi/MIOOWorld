@@ -23,6 +23,11 @@ def run(parameters: dict):
     """
     Pattern: single_object_release (asset-based v1)
     """
+    existing = [o.name for o in bpy.data.objects if o.name.startswith("EP_")]
+    if existing:
+        raise RuntimeError(
+            f"Episode objects already exist at pattern start: {existing}"
+        )
 
     object_type = parameters.get("object_type", "ball")
     start_height = parameters.get("start_height", 0.5)

@@ -1,11 +1,12 @@
-# utils/invariants.py
-
 import bpy
 
 
 def assert_world_initialized():
-    if "MIOO_STEP_1" not in bpy.context.scene:
-        raise RuntimeError("World ground not initialized (STEP 1 missing)")
+    if not bpy.context.scene.get("MIOO_WORLD_READY"):
+        raise RuntimeError(
+            "World is not ready. "
+            "Open MIOO_Base.blend and initialize the world first."
+        )
 
 
 def assert_camera_exists():

@@ -1,4 +1,4 @@
-spec = {
+SPEC = {
     "id": "EPISODE_02",
     "intent": {
         "title": "Two Balls Fall Together",

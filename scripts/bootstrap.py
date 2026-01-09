@@ -1,11 +1,12 @@
-# scripts/bootstrap.py
+# bootstrap.py
+# SAFE bootstrap — no runtime imports
 
 import sys
-import os
 
-PROJECT_ROOT = os.path.dirname(__file__)
+PROJECT_ROOT = r"C:\MIOO_Blender\scripts"
 
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-print(f"[BOOTSTRAP] Project root added to sys.path: {PROJECT_ROOT}")
+print("[BOOTSTRAP] Project root added to sys.path:", PROJECT_ROOT)
+

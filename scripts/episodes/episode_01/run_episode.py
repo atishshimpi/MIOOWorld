@@ -1,7 +1,7 @@
-# episodes/episode_01/run_episode.py
-
 from runtime.runtime import EpisodeRuntime
-from episodes.episode_01.episode import get_spec
+from episodes.episode_01.spec import SPEC
 
-runtime = EpisodeRuntime("EPISODE_01")
-result = runtime.run(get_spec())
+
+def run():
+    runtime = EpisodeRuntime("EPISODE_01")
+    return runtime.run(SPEC)
