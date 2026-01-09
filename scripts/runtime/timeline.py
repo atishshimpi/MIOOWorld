@@ -88,7 +88,7 @@ def execute_timeline(timeline, result, pattern_callable=None, pattern_params=Non
 
         if event_type == "action" and pattern_callable:
             info("Timeline action → executing pattern")
-            outcome = pattern_callable(pattern_params or {})
+            outcome = pattern_callable(result, pattern_params or {})
             info(f"Pattern outcome: {outcome}")
 
         elif event_type == "observe":

@@ -1,92 +1,71 @@
-# patterns/two_object_release_compare.py
+"""
+Pattern: two_object_release_compare
+==================================
+
+Releases two objects simultaneously for visual comparison.
+All objects MUST be instantiated via runtime.instantiate_local.
+"""
 
 import bpy
 from utils.logger import info
-
-ASSET_PATH = r"C:\MIOO_Blender\assets\props\ball.blend"
-COLLECTION_NAME = "PROP_ball"
+from runtime.instantiate_local import instantiate_local
 
 
-def _link_asset_collection():
-    if COLLECTION_NAME in bpy.data.collections:
-        return bpy.data.collections[COLLECTION_NAME]
-
-    with bpy.data.libraries.load(ASSET_PATH, link=True) as (data_from, data_to):
-        if COLLECTION_NAME not in data_from.collections:
-            raise RuntimeError("PROP_ball collection not found in asset file")
-        data_to.collections = [COLLECTION_NAME]
-
-    return bpy.data.collections[COLLECTION_NAME]
-
-
-def _make_real_instance(collection):
-    instance = bpy.data.objects.new("EP_asset_instance", None)
-    instance.instance_type = 'COLLECTION'
-    instance.instance_collection = collection
-    bpy.context.collection.objects.link(instance)
-
-    bpy.ops.object.select_all(action='DESELECT')
-    bpy.context.view_layer.objects.active = instance
-    instance.select_set(True)
-    bpy.ops.object.duplicates_make_real()
-
-    bpy.data.objects.remove(instance, do_unlink=True)
-
-    balls = [
-        obj for obj in bpy.context.collection.objects
-        if obj.name == "BALL"
-    ]
-
-    if not balls:
-        raise RuntimeError("BALL not found after localization")
-
-    return balls[0]
-
-
-def _add_physics(obj):
-    bpy.context.view_layer.objects.active = obj
-    bpy.ops.rigidbody.object_add()
-    obj.rigid_body.type = 'ACTIVE'
-    obj.rigid_body.mass = 1.0
-    obj.rigid_body.friction = 0.5
-    obj.rigid_body.restitution = 0.0
-
-
-def run(parameters: dict):
+def run(result, parameters):
     """
-    Pattern: two_object_release_compare (v1)
+    parameters expected:
+    - object_type (str): e.g. "ball"
+    - start_height (float)
+    - horizontal_offset (float)
     """
 
-    start_height = float(parameters.get("start_height", 0.8))
-    offset = float(parameters.get("horizontal_offset", 0.3))
+    object_type = parameters.get("object_type", "ball")
+    start_height = parameters.get("start_height", 1.0)
+    offset = parameters.get("horizontal_offset", 0.6)
 
-    info(
-        "Pattern two_object_release_compare — "
-        f"height={start_height}, offset={offset}"
+    # --------------------------------------------------
+    # Resolve asset name (pure mapping)
+    # --------------------------------------------------
+    if object_type == "ball":
+        asset_name = "ball"
+        collision_shape = 'SPHERE'
+    else:
+        raise RuntimeError(f"Unsupported object_type: {object_type}")
+
+    # --------------------------------------------------
+    # Instantiate first object
+    # --------------------------------------------------
+    obj_a = instantiate_local(
+        asset_object_name=asset_name,
+        new_name="EP_obj_A",
+        location=(-offset / 2, 0.0, start_height),
     )
 
-    asset_collection = _link_asset_collection()
+    # --------------------------------------------------
+    # Instantiate second object
+    # --------------------------------------------------
+    obj_b = instantiate_local(
+        asset_object_name=asset_name,
+        new_name="EP_obj_B",
+        location=(offset / 2, 0.0, start_height),
+    )
 
-    created = []
+    # --------------------------------------------------
+    # Add rigid bodies (pattern responsibility)
+    # --------------------------------------------------
+    for obj in (obj_a, obj_b):
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.rigidbody.object_add()
+        obj.rigid_body.type = 'ACTIVE'
+        obj.rigid_body.collision_shape = collision_shape
 
-    # Left object
-    left = _make_real_instance(asset_collection)
-    left.name = "EP_ball_A"
-    left.location = (-offset / 2, 0.0, start_height)
-    _add_physics(left)
-    created.append(left.name)
+    info(f"Created comparison objects: {obj_a.name}, {obj_b.name}")
 
-    # Right object
-    right = _make_real_instance(asset_collection)
-    right.name = "EP_ball_B"
-    right.location = (offset / 2, 0.0, start_height)
-    _add_physics(right)
-    created.append(right.name)
-
-    info(f"Created episode objects: {created}")
-
+    # --------------------------------------------------
+    # Report pattern outcome
+    # --------------------------------------------------
     return {
-        "created_objects": created,
-        "pattern": "two_object_release_compare",
+        "created_objects": [obj_a.name, obj_b.name],
+        "comparison": True,
         "physics": "gravity_only",
     }

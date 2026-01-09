@@ -3,6 +3,8 @@ from utils.logger import info, error
 from utils.invariants import assert_world_initialized, assert_camera_exists
 from runtime.timeline import execute_timeline
 from runtime.result import EpisodeResult
+from runtime.world.bootstrap import bootstrap_world
+from runtime.verify.physics import verify_physics_scene
 
 
 # ======================================================
@@ -31,6 +33,7 @@ class EpisodeRuntime:
     def preflight(self):
         info(f"Episode {self.episode_id} — preflight start")
 
+        # World + camera must already be valid
         assert_world_initialized()
         assert_camera_exists()
 
@@ -43,6 +46,17 @@ class EpisodeRuntime:
         result = EpisodeResult(spec.get("id", self.episode_id))
 
         try:
+            # ==================================================
+            # 🔒 WORLD BOOTSTRAP (HARD GATE)
+            # ==================================================
+            bootstrap_world(
+                scene=bpy.context.scene,
+                strict=True
+            )
+
+            # ==================================================
+            # PRE-FLIGHT
+            # ==================================================
             self.preflight()
 
             # --- Intent ---
@@ -75,7 +89,14 @@ class EpisodeRuntime:
             else:
                 info(f"No executable pattern for '{pattern_name}'")
 
-            # --- Execute timeline ---
+            # ==================================================
+            # 🔒 PHYSICS VERIFICATION (HARD GATE)
+            # ==================================================
+            verify_physics_scene(bpy.context.scene)
+
+            # ==================================================
+            # EXECUTE TIMELINE
+            # ==================================================
             timeline = runtime_cfg.get("timeline", [])
             execute_timeline(
                 timeline,
