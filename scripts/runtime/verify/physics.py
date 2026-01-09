@@ -11,6 +11,7 @@ Verification fails fast.
 """
 
 import bpy
+from utils.logger import info, diag, set_context, clear_context
 
 
 # ---------------------------------------------------------------------
@@ -26,11 +27,28 @@ def verify_physics_scene(scene=None):
     if scene is None:
         scene = bpy.context.scene
 
+    # --------------------------------------------------------------
+    # Context
+    # --------------------------------------------------------------
+    set_context(phase="verify", subsystem="physics")
+    info("Verifying physics scene")
+
+    # --------------------------------------------------------------
+    # Camera (Law 8)
+    # --------------------------------------------------------------
     _verify_camera(scene)
 
+    # --------------------------------------------------------------
+    # Episode objects
+    # --------------------------------------------------------------
     for obj in scene.objects:
         if _is_episode_object(obj):
             _verify_physics_object(obj)
+
+    # --------------------------------------------------------------
+    # Context cleanup
+    # --------------------------------------------------------------
+    clear_context("phase", "subsystem")
 
 
 def verify_physics_object(obj):
@@ -46,36 +64,50 @@ def verify_physics_object(obj):
 # ---------------------------------------------------------------------
 
 def _verify_physics_object(obj):
-    # Law 2 — must be local
-    if obj.library:
-        raise RuntimeError(f"{obj.name}: linked object in physics")
+    set_context(object=obj.name)
 
-    if obj.data and obj.data.users > 1:
-        raise RuntimeError(f"{obj.name}: multi-user mesh data")
+    try:
+        # --- Diagnostic snapshot (state, not judgment) ---
+        diag(
+            f"scale={tuple(round(s, 3) for s in obj.scale)}, "
+            f"users={obj.data.users if obj.data else 'N/A'}, "
+            f"rigid_body={'yes' if obj.rigid_body else 'no'}, "
+            f"collision_shape="
+            f"{obj.rigid_body.collision_shape if obj.rigid_body else 'N/A'}"
+        )
 
-    # Law 5 — transforms must be applied
-    if not _is_scale_applied(obj):
-        raise RuntimeError(f"{obj.name}: unapplied scale")
+        # Law 2 — must be local
+        if obj.library:
+            raise RuntimeError(f"{obj.name}: linked object in physics")
 
-    # Must have rigid body
-    if not obj.rigid_body:
-        raise RuntimeError(f"{obj.name}: missing rigid body")
+        if obj.data and obj.data.users > 1:
+            raise RuntimeError(f"{obj.name}: multi-user mesh data")
 
-    # Law 4 — collision shape explicit
-    if obj.rigid_body.collision_shape == 'CONVEX_HULL':
-        # Allowed only if volume exists
-        if _is_zero_thickness(obj):
-            raise RuntimeError(
-                f"{obj.name}: convex hull with zero thickness"
-            )
+        # Law 5 — transforms must be applied
+        if not _is_scale_applied(obj):
+            raise RuntimeError(f"{obj.name}: unapplied scale")
 
-    # Law 3 — no zero-thickness ground
-    if _is_ground(obj) and _is_zero_thickness(obj):
-        raise RuntimeError(f"{obj.name}: ground has no volume")
+        # Must have rigid body
+        if not obj.rigid_body:
+            raise RuntimeError(f"{obj.name}: missing rigid body")
 
-    # No animation on physics objects
-    if obj.animation_data:
-        raise RuntimeError(f"{obj.name}: animated physics object")
+        # Law 4 — collision shape explicit
+        if obj.rigid_body.collision_shape == 'CONVEX_HULL':
+            if _is_zero_thickness(obj):
+                raise RuntimeError(
+                    f"{obj.name}: convex hull with zero thickness"
+                )
+
+        # Law 3 — no zero-thickness ground
+        if _is_ground(obj) and _is_zero_thickness(obj):
+            raise RuntimeError(f"{obj.name}: ground has no volume")
+
+        # No animation on physics objects
+        if obj.animation_data:
+            raise RuntimeError(f"{obj.name}: animated physics object")
+
+    finally:
+        clear_context("object")
 
 
 # ---------------------------------------------------------------------
@@ -86,6 +118,12 @@ def _verify_camera(scene):
     cam = scene.camera
     if not cam:
         raise RuntimeError("No active camera in scene")
+
+    diag(
+        f"camera='{cam.name}', "
+        f"animated={'yes' if cam.animation_data else 'no'}, "
+        f"constraints={len(cam.constraints)}"
+    )
 
     if cam.animation_data:
         raise RuntimeError("Camera has animation (violates Witness mode)")
@@ -99,6 +137,10 @@ def _verify_camera(scene):
 # ---------------------------------------------------------------------
 
 def _is_episode_object(obj):
+    """
+    Episode objects are identified by EP_ prefix.
+    This is a structural contract of the engine.
+    """
     return obj.name.startswith("EP_")
 
 
@@ -111,8 +153,11 @@ def _is_scale_applied(obj):
 
 
 def _is_zero_thickness(obj):
-    if not obj.data or not hasattr(obj.data, "vertices"):
-        return True
+    """
+    Zero-thickness check applies ONLY to mesh objects.
+    """
+    if not obj.data or obj.type != 'MESH':
+        return False
 
     dims = obj.dimensions
     return min(dims.x, dims.y, dims.z) < 1e-4
