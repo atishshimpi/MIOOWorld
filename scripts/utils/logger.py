@@ -1,77 +1,82 @@
-import os
-from datetime import datetime
+"""
+MIOO — Logger & Diagnostics
+==========================
 
-LOG_FILE_NAME = "MIOO_pipeline.log"
+Provides structured logging with contextual diagnostics.
 
-try:
-    import bpy
-    _HAS_BPY = True
-except ImportError:
-    _HAS_BPY = False
+Logging levels:
+- INFO  : lifecycle & expected progress
+- DIAG  : state snapshots (forensics, no judgment)
+- WARN  : suspicious but allowed situations
+- ERROR : engine / physics law violations
+"""
 
+# ---------------------------------------------------------------------
+# Diagnostic context
+# ---------------------------------------------------------------------
 
-def _blend_info():
-    if _HAS_BPY:
-        return bpy.data.filepath or "UNSAVED"
-    return "NO_BLENDER"
-
-
-def _last_step():
-    if _HAS_BPY:
-        return bpy.context.scene.get("MIOO_LAST_COMPLETED_STEP")
-    return None
-
-
-def _log_file_path():
-    if _HAS_BPY and bpy.data.filepath:
-        folder = os.path.dirname(bpy.data.filepath)
-    else:
-        folder = os.getcwd()
-
-    return os.path.join(folder, LOG_FILE_NAME)
+CURRENT_CONTEXT = {
+    "episode": None,
+    "phase": None,
+    "subsystem": None,
+    "object": None,
+}
 
 
-def log_header():
-    header = [
-        "=" * 60,
-        f"[MIOO RUN] {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
-        f"Blend file: {_blend_info()}",
-        f"Last step: {_last_step()}",
-        "=" * 60,
+# ---------------------------------------------------------------------
+# Context management
+# ---------------------------------------------------------------------
+
+def set_context(**kwargs):
+    """
+    Set diagnostic context fields.
+
+    Example:
+        set_context(episode="EPISODE_01", phase="verify", subsystem="physics")
+    """
+    for key, value in kwargs.items():
+        if key in CURRENT_CONTEXT:
+            CURRENT_CONTEXT[key] = value
+
+
+def clear_context(*keys):
+    """
+    Clear specific context fields.
+    If no keys are provided, clears nothing.
+    """
+    for key in keys:
+        if key in CURRENT_CONTEXT:
+            CURRENT_CONTEXT[key] = None
+
+
+def _format(msg: str) -> str:
+    ctx = [
+        f"{k}={v}"
+        for k, v in CURRENT_CONTEXT.items()
+        if v is not None
     ]
-
-    for line in header:
-        print(line)
-
-    # Write header to log file
-    try:
-        with open(_log_file_path(), "a", encoding="utf-8") as f:
-            for line in header:
-                f.write(line + "\n")
-    except Exception:
-        pass
+    prefix = " | ".join(ctx)
+    return f"[{prefix}] {msg}" if prefix else msg
 
 
-def log(level: str, message: str):
-    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    formatted = f"[{timestamp}] [{level}] {message}"
-
-    print(formatted)
-
-    try:
-        with open(_log_file_path(), "a", encoding="utf-8") as f:
-            f.write(formatted + "\n")
-    except Exception:
-        pass
-
+# ---------------------------------------------------------------------
+# Logging levels
+# ---------------------------------------------------------------------
 
 def info(msg: str):
-    log("INFO", msg)
+    print("[INFO]", _format(msg))
+
+
+def diag(msg: str):
+    """
+    Diagnostic snapshot — describes state, never judgment.
+    """
+    print("[DIAG]", _format(msg))
 
 
 def warn(msg: str):
-    log("WARN", msg)
+    print("[WARN]", _format(msg))
 
 
 def error(msg: str):
-    log("ERROR", msg)
+    print("[ERROR]", _format(msg))
