@@ -80,12 +80,19 @@ class EpisodeRuntime:
             pattern_params = pattern.get("parameters", {})
 
             pattern_callable = None
+
             if pattern_name == "single_object_release":
                 from patterns.single_object_release import run as pattern_callable
                 info("Pattern resolved: single_object_release")
+
             elif pattern_name == "two_object_release_compare":
                 from patterns.two_object_release_compare import run as pattern_callable
                 info("Pattern resolved: two_object_release_compare")
+
+            elif pattern_name == "single_object_release_on_slope":
+                from patterns.single_object_release_on_slope import run as pattern_callable
+                info("Pattern resolved: single_object_release_on_slope")
+
             elif pattern_name == "single_object_release_with_rest":
                 from patterns.single_object_release_with_rest import run as pattern_callable
                 info("Pattern resolved: single_object_release_with_rest")
