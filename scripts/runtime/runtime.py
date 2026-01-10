@@ -86,6 +86,10 @@ class EpisodeRuntime:
             elif pattern_name == "two_object_release_compare":
                 from patterns.two_object_release_compare import run as pattern_callable
                 info("Pattern resolved: two_object_release_compare")
+            elif pattern_name == "single_object_release_on_slope":
+                from patterns.single_object_release_on_slope import run as pattern_callable
+                info("Pattern resolved: single_object_release_on_slope")
+
             else:
                 info(f"No executable pattern for '{pattern_name}'")
 

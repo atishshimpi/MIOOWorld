@@ -1,7 +1,27 @@
+"""
+MIOO — Logger
+=============
+
+Structured logging for the MIOO engine.
+
+Supports:
+- INFO / WARN / ERROR logs
+- Diagnostic logs (DIAG)
+- Context stacking (world, object, pattern, etc.)
+- Blender-safe and non-Blender-safe execution
+
+Logging is observational only.
+It never mutates engine state.
+"""
+
 import os
 from datetime import datetime
 
 LOG_FILE_NAME = "MIOO_pipeline.log"
+
+# --------------------------------------------------
+# Blender availability
+# --------------------------------------------------
 
 try:
     import bpy
@@ -9,6 +29,51 @@ try:
 except ImportError:
     _HAS_BPY = False
 
+
+# --------------------------------------------------
+# Context handling
+# --------------------------------------------------
+
+# Context is a simple stack of key/value scopes
+_CONTEXT_STACK = []
+
+
+def set_context(**kwargs):
+    """
+    Push a new logging context.
+
+    Example:
+        set_context(subsystem="world")
+        set_context(object="EP_ball_01")
+    """
+    _CONTEXT_STACK.append(kwargs)
+
+
+def clear_context(scope=None):
+    """
+    Pop the most recent context.
+
+    Args:
+        scope (str, optional): Ignored for now; stack-based clearing.
+    """
+    if _CONTEXT_STACK:
+        _CONTEXT_STACK.pop()
+
+
+def _format_context():
+    if not _CONTEXT_STACK:
+        return ""
+
+    merged = {}
+    for ctx in _CONTEXT_STACK:
+        merged.update(ctx)
+
+    return " ".join(f"{k}={v}" for k, v in merged.items())
+
+
+# --------------------------------------------------
+# Blender helpers
+# --------------------------------------------------
 
 def _blend_info():
     if _HAS_BPY:
@@ -22,6 +87,10 @@ def _last_step():
     return None
 
 
+# --------------------------------------------------
+# Log file handling
+# --------------------------------------------------
+
 def _log_file_path():
     if _HAS_BPY and bpy.data.filepath:
         folder = os.path.dirname(bpy.data.filepath)
@@ -30,6 +99,10 @@ def _log_file_path():
 
     return os.path.join(folder, LOG_FILE_NAME)
 
+
+# --------------------------------------------------
+# Public logging API
+# --------------------------------------------------
 
 def log_header():
     header = [
@@ -43,7 +116,6 @@ def log_header():
     for line in header:
         print(line)
 
-    # Write header to log file
     try:
         with open(_log_file_path(), "a", encoding="utf-8") as f:
             for line in header:
@@ -52,9 +124,14 @@ def log_header():
         pass
 
 
-def log(level: str, message: str):
+def _log(level: str, message: str):
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    formatted = f"[{timestamp}] [{level}] {message}"
+    context = _format_context()
+
+    if context:
+        formatted = f"[{timestamp}] [{level}] [{context}] {message}"
+    else:
+        formatted = f"[{timestamp}] [{level}] {message}"
 
     print(formatted)
 
@@ -66,12 +143,22 @@ def log(level: str, message: str):
 
 
 def info(msg: str):
-    log("INFO", msg)
+    _log("INFO", msg)
 
 
 def warn(msg: str):
-    log("WARN", msg)
+    _log("WARN", msg)
 
 
 def error(msg: str):
-    log("ERROR", msg)
+    _log("ERROR", msg)
+
+
+def diag(msg: str):
+    """
+    Diagnostic log.
+
+    Used for state snapshots, not judgments.
+    Safe to leave enabled.
+    """
+    _log("DIAG", msg)

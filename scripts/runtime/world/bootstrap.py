@@ -16,6 +16,8 @@ This module must be called exactly once per episode execution.
 """
 
 import bpy
+from utils.logger import info, set_context, clear_context
+from runtime.world.slope import ensure_slope, SLOPE_NAME
 
 
 # ---------------------------------------------------------------------
@@ -36,14 +38,27 @@ def bootstrap_world(scene=None, strict=True):
     if scene is None:
         scene = bpy.context.scene
 
+    set_context(subsystem="world")
+    info("World bootstrap started")
+
     _ensure_gravity(scene)
     _ensure_rigidbody_world(scene)
     _configure_solver(scene)
     _reset_timeline(scene)
     _reset_physics_cache(scene)
 
+    # --------------------------------------------------
+    # Episode-specific world geometry
+    # --------------------------------------------------
+    if scene.get("MIOO_REQUIRE_SLOPE"):
+        ensure_slope()
+        info("Slope required and ensured")
+
     if strict:
         _verify_world(scene)
+
+    info("World bootstrap finished")
+    clear_context("world")
 
 
 # ---------------------------------------------------------------------
@@ -72,9 +87,14 @@ def _configure_solver(scene):
     """
     Blender 5.x manages rigid body solver precision internally.
     MIOO does not override solver parameters in 5.x.
-    Physics stability is enforced via geometry, scale, and locality.
+
+    Physics stability is enforced via:
+    - correct geometry
+    - applied scale
+    - locality
     """
     return
+
 
 def _reset_timeline(scene):
     """
@@ -93,7 +113,7 @@ def _reset_physics_cache(scene):
     rbw = scene.rigidbody_world
     cache = rbw.point_cache
 
-    # Cache invalidation by range mutation
+    # Cache invalidation by range mutation (Blender-safe)
     cache.frame_start = 1
     cache.frame_end = 2
     cache.frame_start = 1
@@ -105,6 +125,8 @@ def _verify_world(scene):
     Verify world-level physics invariants.
     Physics Law 9.
     """
+
+    # --- Gravity ---
     if not scene.use_gravity:
         raise RuntimeError(
             "Physics Law 1 violated: gravity is disabled"
@@ -115,12 +137,26 @@ def _verify_world(scene):
             "Physics Law 1 violated: gravity direction is invalid"
         )
 
+    # --- Rigid Body World ---
     if not scene.rigidbody_world:
         raise RuntimeError(
             "Physics Law violated: Rigid Body World is missing"
         )
 
+    # --- Timeline ---
     if scene.frame_current != 1:
         raise RuntimeError(
             "Physics Law 6 violated: simulation did not start at frame 1"
         )
+
+    # --- Slope verification (if present) ---
+    slope = bpy.data.objects.get(SLOPE_NAME)
+    if slope:
+        if not slope.rigid_body:
+            raise RuntimeError("Slope missing rigid body")
+
+        if slope.rigid_body.type != 'PASSIVE':
+            raise RuntimeError("Slope rigid body must be PASSIVE")
+
+        if slope.rigid_body.restitution != 0.0:
+            raise RuntimeError("Slope restitution must be 0.0")
