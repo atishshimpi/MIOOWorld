@@ -15,6 +15,7 @@ Direct asset linking or duplication is forbidden.
 import bpy
 from runtime.assets import load_asset
 from utils.logger import info, diag, set_context, clear_context
+from utils.logger import info, diag, set_context, clear_context
 
 
 # ---------------------------------------------------------------------
@@ -34,6 +35,7 @@ def instantiate_local(
     Create a local, physics-safe instance from a source asset object.
 
     Args:
+        asset_object_name (str): Logical asset name (from asset registry).
         asset_object_name (str): Logical asset name (from asset registry).
         new_name (str): Name for the instantiated object (must be unique).
         location (tuple): World-space location.
@@ -57,9 +59,26 @@ def instantiate_local(
     # --------------------------------------------------------------
     # Load source asset
     # --------------------------------------------------------------
+
+    # --------------------------------------------------------------
+    # Entry context
+    # --------------------------------------------------------------
+    set_context(subsystem="instantiate")
+    info(f"Instantiate requested: asset='{asset_object_name}', new_name='{new_name}'")
+
+    # --------------------------------------------------------------
+    # Load source asset
+    # --------------------------------------------------------------
     src = load_asset(asset_object_name)
     if not src:
         raise RuntimeError(f"Asset object '{asset_object_name}' not found")
+
+    diag(
+        f"Source asset loaded: "
+        f"name='{src.name}', "
+        f"library={'yes' if src.library else 'no'}, "
+        f"mesh_users={src.data.users if src.data else 'N/A'}"
+    )
 
     diag(
         f"Source asset loaded: "
@@ -73,8 +92,17 @@ def instantiate_local(
     # --------------------------------------------------------------
     obj = src.copy()
     obj.data = src.data
+    obj.data = src.data
     obj.name = new_name
     bpy.context.scene.collection.objects.link(obj)
+
+    # Attach object context as soon as name exists
+    set_context(object=new_name)
+
+    diag(
+        f"After duplication: "
+        f"obj_data_is_src_data={'yes' if obj.data is src.data else 'no'}"
+    )
 
     # Attach object context as soon as name exists
     set_context(object=new_name)
@@ -100,11 +128,20 @@ def instantiate_local(
         f"mesh_users={obj.data.users if obj.data else 'N/A'}"
     )
 
+    diag(
+        f"Duplicated object linked: "
+        f"library={'yes' if obj.library else 'no'}, "
+        f"mesh_users={obj.data.users if obj.data else 'N/A'}"
+    )
+
     # --------------------------------------------------------------
     # Force single-user mesh data
     # --------------------------------------------------------------
     if ensure_single_user and obj.data:
         obj.data = obj.data.copy()
+        diag(f"{new_name}: mesh data copied for single-user safety")
+
+    diag(f"Mesh users after enforcement: {obj.data.users if obj.data else 'N/A'}")
         diag(f"{new_name}: mesh data copied for single-user safety")
 
     diag(f"Mesh users after enforcement: {obj.data.users if obj.data else 'N/A'}")
@@ -114,6 +151,8 @@ def instantiate_local(
     # --------------------------------------------------------------
     obj.location = location
     obj.rotation_euler = rotation
+
+    diag(f"Pre-apply scale: {tuple(round(s, 3) for s in obj.scale)}")
 
     diag(f"Pre-apply scale: {tuple(round(s, 3) for s in obj.scale)}")
 
