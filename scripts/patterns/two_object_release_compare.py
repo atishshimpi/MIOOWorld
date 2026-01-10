@@ -1,71 +1,81 @@
 """
-Pattern: two_object_release_compare
-==================================
+MIOO — Pattern: Two Object Release (Compare)
+============================================
 
-Releases two objects simultaneously for visual comparison.
-All objects MUST be instantiated via runtime.instantiate_local.
+Physics-only pattern for Episode 02.
+
+Creates two identical objects and releases them simultaneously
+to allow the observer to infer sameness under gravity.
+
+No comparison logic.
+No interpretation.
+No character involvement.
 """
 
 import bpy
-from utils.logger import info
 from runtime.instantiate_local import instantiate_local
 
 
-def run(result, parameters):
+# ---------------------------------------------------------------------
+# Public API
+# ---------------------------------------------------------------------
+
+def run(result, parameters: dict):
     """
-    parameters expected:
-    - object_type (str): e.g. "ball"
-    - start_height (float)
-    - horizontal_offset (float)
+    Execute the two-object release pattern.
+
+    Args:
+        result (EpisodeResult): runtime result collector
+        parameters (dict): pattern parameters (see contract)
+
+    Returns:
+        dict: structural outcome only
     """
 
+    # --------------------------------------------------------------
+    # Parameters (validated implicitly by contract)
+    # --------------------------------------------------------------
     object_type = parameters.get("object_type", "ball")
-    start_height = parameters.get("start_height", 1.0)
-    offset = parameters.get("horizontal_offset", 0.6)
+    start_height = float(parameters.get("start_height", 0.8))
+    x_offset = float(parameters.get("x_offset", 0.2))
 
-    # --------------------------------------------------
-    # Resolve asset name (pure mapping)
-    # --------------------------------------------------
-    if object_type == "ball":
-        asset_name = "ball"
-        collision_shape = 'SPHERE'
-    else:
-        raise RuntimeError(f"Unsupported object_type: {object_type}")
+    # --------------------------------------------------------------
+    # Object placement (symmetric, identical)
+    # --------------------------------------------------------------
+    pos_a = (-x_offset, 0.0, start_height)
+    pos_b = ( x_offset, 0.0, start_height)
 
-    # --------------------------------------------------
-    # Instantiate first object
-    # --------------------------------------------------
+    # --------------------------------------------------------------
+    # Instantiate objects (physics-safe)
+    # --------------------------------------------------------------
     obj_a = instantiate_local(
-        asset_object_name=asset_name,
-        new_name="EP_obj_A",
-        location=(-offset / 2, 0.0, start_height),
+        object_type,
+        new_name="EP_ball_A",
+        location=pos_a,
     )
 
-    # --------------------------------------------------
-    # Instantiate second object
-    # --------------------------------------------------
     obj_b = instantiate_local(
-        asset_object_name=asset_name,
-        new_name="EP_obj_B",
-        location=(offset / 2, 0.0, start_height),
+        object_type,
+        new_name="EP_ball_B",
+        location=pos_b,
     )
 
-    # --------------------------------------------------
-    # Add rigid bodies (pattern responsibility)
-    # --------------------------------------------------
-    for obj in (obj_a, obj_b):
-        bpy.context.view_layer.objects.active = obj
-        bpy.ops.rigidbody.object_add()
-        obj.rigid_body.type = 'ACTIVE'
-        obj.rigid_body.collision_shape = collision_shape
+    # --------------------------------------------------------------
+    # Ensure rigid bodies are active (no delays, no staggering)
+    # --------------------------------------------------------------
+    if not obj_a.rigid_body or not obj_b.rigid_body:
+        raise RuntimeError("Rigid body missing on one or both objects")
 
-    info(f"Created comparison objects: {obj_a.name}, {obj_b.name}")
+    obj_a.rigid_body.type = 'ACTIVE'
+    obj_b.rigid_body.type = 'ACTIVE'
 
-    # --------------------------------------------------
-    # Report pattern outcome
-    # --------------------------------------------------
+    # --------------------------------------------------------------
+    # Structural outcome (no interpretation)
+    # --------------------------------------------------------------
+    release_frame = bpy.context.scene.frame_current
+
     return {
         "created_objects": [obj_a.name, obj_b.name],
-        "comparison": True,
+        "release_frame": release_frame,
         "physics": "gravity_only",
     }
